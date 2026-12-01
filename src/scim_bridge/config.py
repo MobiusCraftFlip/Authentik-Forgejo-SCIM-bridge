@@ -32,6 +32,11 @@ class Settings(BaseSettings):
     # Authentication Sources). A Forgejo user is considered authentik-managed only when its
     # `source_id` equals this value; new users are created bound to it.
     forgejo_auth_source_id: int | None = Field(default=None, ge=1)
+    # Which SCIM attribute becomes the Forgejo `login_name`. Forgejo signs an OIDC user straight
+    # in when a user on the auth source has `login_name` == the token's `sub` claim, so this must
+    # match the authentik provider's subject mode: `externalId` for "hashed user ID" (default;
+    # authentik sends the user's uid as externalId), `userName` for "username".
+    forgejo_login_name_attribute: Literal["externalId", "userName"] = "externalId"
 
     # Behaviour
     adopt_existing_users: bool = True

@@ -114,11 +114,14 @@ class ForgejoClient:
         user = await self._call("get_user", self.api.user.get, username, ok_404=True)
         return _dump(user) if user is not None else None
 
-    async def create_user(self, username: str, email: str, full_name: str | None) -> dict:
+    async def create_user(
+        self, username: str, email: str, full_name: str | None, login_name: str | None = None
+    ) -> dict:
         kwargs: dict[str, Any] = {}
         if self._source_id is not None:
-            # Bind the account to the authentik auth source so it is recognisably managed.
-            kwargs = {"source_id": self._source_id, "login_name": username}
+            # Bind the account to the authentik auth source. With login_name == the OIDC `sub`
+            # claim, Forgejo logs the user in directly instead of asking to link an account.
+            kwargs = {"source_id": self._source_id, "login_name": login_name or username}
         user = await self._call(
             "create_user",
             self.api.admin.create_user,

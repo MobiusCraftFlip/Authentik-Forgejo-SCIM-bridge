@@ -6,6 +6,7 @@ metadata:
     {{- include "afs.labels" . | nindent 4 }}
 data:
   FORGEJO_URL: {{ required "config.forgejoUrl is required" .Values.config.forgejoUrl | quote }}
+  FORGEJO_LOGIN_NAME_ATTRIBUTE: {{ .Values.config.forgejoLoginNameAttribute | default "externalId" | quote }}
   {{- with .Values.config.forgejoAuthSourceId }}
   FORGEJO_AUTH_SOURCE_ID: {{ . | quote }}
   {{- end }}

@@ -25,3 +25,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `existingSecret`), GitHub Actions CI with GHCR publishing.
 - authentik blueprints for the OIDC provider/application, SCIM provider and `forge` mapping.
 - Test suite with an in-memory fake Forgejo (SQLite and PostgreSQL).
+- `FORGEJO_LOGIN_NAME_ATTRIBUTE` (Helm `config.forgejoLoginNameAttribute`) to choose which SCIM
+  attribute becomes the Forgejo `login_name`.
+
+### Fixed
+- OIDC logins no longer stop at Forgejo's "link account" page for SCIM-created users. The Forgejo
+  `login_name` is now the OIDC subject (SCIM `externalId`) instead of the username. Existing
+  accounts are corrected on their next sync.

@@ -38,7 +38,8 @@ async def test_create_user_binds_auth_source(client, fake):
     assert u["userName"] == "Alice.Smith" and u["active"] is True
     fj = fake.users["alice.smith"]
     assert fj["source_id"] == AUTH_SOURCE_ID
-    assert fj["login_name"] == "Alice.Smith"
+    # login_name == externalId == authentik's OIDC `sub` (hashed user ID), so no linking prompt.
+    assert fj["login_name"] == "ext-Alice.Smith"
     assert fj["email"] == "Alice.Smith@corp.example.com"
     assert fj["full_name"] == "Alice.Smith Tester"
 
@@ -71,6 +72,40 @@ async def test_adopts_existing_authentik_user(client, fake):
     assert u["userName"] == "carol"
     assert fake.users["carol"]["email"] == "carol@corp.example.com"
     assert ("POST", "/admin/users") not in fake.calls
+    assert fake.users["carol"]["login_name"] == "ext-carol"
+
+
+async def test_login_name_follows_external_id(client, fake, caplog):
+    u = await create_user(client, "frank")
+    with caplog.at_level(logging.INFO, logger="scim_bridge.audit"):
+        r = await client.put(
+            f"{BASE}/Users/{u['id']}", json=user_payload("frank", externalId="new-sub")
+        )
+    assert r.status_code == 200, r.text
+    assert fake.users["frank"]["login_name"] == "new-sub"
+    assert fake.users["frank"]["source_id"] == AUTH_SOURCE_ID
+    assert any(
+        getattr(rec, "audit", {}).get("event") == "user.login_name_updated"
+        for rec in caplog.records
+    )
+    # Unchanged on the next sync: no extra Forgejo edit.
+    before = len(fake.mutations())
+    await client.put(f"{BASE}/Users/{u['id']}", json=user_payload("frank", externalId="new-sub"))
+    assert len(fake.mutations()) == before
+
+
+async def test_login_name_from_username_mode(settings_factory, fake):
+    app = create_app(settings_factory(forgejo_login_name_attribute="userName"), fake.transport())
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://t",
+            headers={"Authorization": f"Bearer {app.state.settings.scim_bearer_token}"},
+        ) as c,
+    ):
+        await create_user(c, "Gina")
+    assert fake.users["gina"]["login_name"] == "Gina"
 
 
 async def test_refuses_local_account_with_same_name(client, fake, caplog):

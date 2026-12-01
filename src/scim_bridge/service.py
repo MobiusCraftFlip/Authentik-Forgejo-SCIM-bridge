@@ -85,6 +85,35 @@ class ScimService:
         except ValueError as e:
             raise ScimError(400, str(e), "invalidValue") from e
 
+    def _login_name(self, external_id: str | None, user_name: str | None, username: str) -> str:
+        """Forgejo `login_name` for a managed user: must equal the OIDC `sub` claim."""
+        if self.settings.forgejo_login_name_attribute == "externalId" and external_id:
+            return external_id
+        return user_name or username
+
+    async def _ensure_login_name(self, user: UserMapping, desired: str) -> None:
+        """Align the Forgejo `login_name` with the OIDC subject so logins need no linking."""
+        if (
+            self.settings.forgejo_auth_source_id is None
+            or not desired
+            or user.forgejo_login_name == desired
+            or self.settings.is_protected(user.forgejo_username)
+        ):
+            return
+        if not await self.lifecycle.still_managed(user, action="set_login_name"):
+            return
+        before = user.forgejo_login_name
+        await self.forgejo.edit_user(user.forgejo_username, login_name=desired)
+        user.forgejo_login_name = desired
+        audit(
+            "user.login_name_updated",
+            scim_user_id=user.scim_id,
+            forgejo_username=user.forgejo_username,
+            before={"login_name": before},
+            after={"login_name": desired},
+            reason="align with OIDC subject",
+        )
+
     async def get_user(self, scim_id: str) -> dict[str, Any]:
         return render_user(await self._user(scim_id), self.base_url)
 
@@ -159,8 +188,9 @@ class ScimService:
             await self.session.delete(existing)
             await self.session.flush()
 
+        login_name = self._login_name(model.external_id, model.user_name, username)
         if fj is None:
-            fj = await self.forgejo.create_user(username, email, full_name)
+            fj = await self.forgejo.create_user(username, email, full_name, login_name)
             audit(
                 "user.created",
                 forgejo_username=username,
@@ -202,6 +232,7 @@ class ScimService:
         )
 
         if adopted:
+            await self._ensure_login_name(user, login_name)
             await self._sync_profile(user, fj, email, full_name)
         if not active:
             await self.lifecycle.offboard(user, reason="provisioned inactive")
@@ -278,6 +309,9 @@ class ScimService:
         if model.external_id is not None:
             user.external_id = model.external_id
         user.attributes = _stored_attributes(model)
+        await self._ensure_login_name(
+            user, self._login_name(user.external_id, model.user_name, user.forgejo_username)
+        )
 
         old_email, new_email = _primary_email(old_model), _primary_email(model)
         old_name, new_name = _full_name(old_model), _full_name(model)

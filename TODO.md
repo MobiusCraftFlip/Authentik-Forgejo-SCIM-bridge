@@ -29,6 +29,7 @@ Mark items `[x]` when done and add a matching `CHANGELOG.md` entry.
 - [x] Managed-user check via Forgejo authentication source (`FORGEJO_AUTH_SOURCE_ID`):
       create users bound to the authentik source, adopt only users on it, re-check before offboarding/re-activation
 - [x] Document required Forgejo `[oauth2_client]` settings in README
+- [x] Set Forgejo `login_name` = OIDC `sub` (SCIM `externalId`) so logins need no account linking
 - [ ] Validate OIDC account linking (`USERNAME`/`ACCOUNT_LINKING`) against a real Forgejo instance
 - [ ] Consider making `FORGEJO_AUTH_SOURCE_ID` required once validated
 

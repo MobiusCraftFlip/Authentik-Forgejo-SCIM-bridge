@@ -49,6 +49,9 @@ entries:
         - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
         - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-email]]
         - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
+      # sub = the user's uid, which authentik's SCIM provider also sends as externalId. The bridge
+      # stores it as the Forgejo login_name, so logins resolve without an account-linking page.
+      # If you change this, set the bridge's FORGEJO_LOGIN_NAME_ATTRIBUTE to match.
       sub_mode: hashed_user_id
       include_claims_in_id_token: true
 

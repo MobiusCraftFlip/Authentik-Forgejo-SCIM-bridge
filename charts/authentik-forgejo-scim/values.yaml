@@ -19,6 +19,9 @@ config:
   # ID of the authentik OIDC authentication source in Forgejo. Strongly recommended:
   # users are only adopted/managed when their Forgejo source_id matches.
   forgejoAuthSourceId: ""
+  # SCIM attribute used as the Forgejo login_name (must equal the OIDC `sub` claim):
+  # externalId for authentik's "hashed user ID" subject mode, userName for "username".
+  forgejoLoginNameAttribute: externalId
   scimBasePath: /scim/v2
   protectedUsernames: "root"
   adoptExistingUsers: true

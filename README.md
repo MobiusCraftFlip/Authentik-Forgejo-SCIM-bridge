@@ -104,7 +104,16 @@ Revoked keys and tokens stay revoked.
    forgejo admin auth list    # note the ID → FORGEJO_AUTH_SOURCE_ID
    ```
 
-2. In `app.ini`, link OIDC logins to the SCIM-created account by username:
+2. **How logins find the SCIM-created account.** The bridge creates each user on the authentik
+   source with `login_name` set to the user's OIDC `sub` claim. Forgejo then signs the user straight
+   in, with no "link account" page. With the blueprint's subject mode (`hashed_user_id`), `sub` is
+   authentik's user uid, which authentik also sends as the SCIM `externalId`. That's why
+   `FORGEJO_LOGIN_NAME_ATTRIBUTE` defaults to `externalId`. If your provider uses the
+   `user_username` subject mode, set it to `userName`. Accounts created by older bridge versions get
+   their `login_name` corrected on authentik's next sync of that user.
+
+   As a fallback for accounts that don't match (for example ones created before the bridge), let
+   Forgejo link by username in `app.ini`:
 
    ```ini
    [oauth2_client]
@@ -177,6 +186,7 @@ Environment variables (or `.env`):
 | `FORGEJO_URL` | — (required) | Forgejo base URL |
 | `FORGEJO_TOKEN` | — (required) | Forgejo admin token |
 | `FORGEJO_AUTH_SOURCE_ID` | unset | ID of the authentik auth source; enables the managed-user check |
+| `FORGEJO_LOGIN_NAME_ATTRIBUTE` | `externalId` | SCIM attribute used as Forgejo `login_name`; must equal the OIDC `sub` (`externalId` for authentik's hashed user ID, `userName` for the username subject mode) |
 | `DATABASE_URL` | `postgresql+asyncpg://scim:scim@localhost:5432/scim` | SQLAlchemy async URL |
 | `SCIM_BASE_PATH` | `/scim/v2` | Prefix for SCIM routes |
 | `PROTECTED_USERNAMES` | empty | Comma list never locked or stripped |
@@ -258,6 +268,7 @@ on SQLite and PostgreSQL, and `helm lint`, then publishes the image to
 | Symptom | Cause / fix |
 | --- | --- |
 | authentik sync shows `409 … authentication source mismatch` | A Forgejo account with that name exists on another source (often a local account). Rename it, move it to the authentik source, or add it to `PROTECTED_USERNAMES` and keep it out of SCIM. |
+| OIDC login asks to link an account | The user's Forgejo `login_name` doesn't equal the OIDC `sub` claim. Check that `FORGEJO_AUTH_SOURCE_ID` is set and `FORGEJO_LOGIN_NAME_ATTRIBUTE` matches the provider's subject mode (look for the `user.login_name_updated` event). Existing users are fixed on authentik's next sync, or when you trigger a sync on the SCIM provider. |
 | OIDC login creates a second account | `[oauth2_client] ACCOUNT_LINKING`/`USERNAME` not set as above, or the username was normalized differently (check the `user.created` event's `forgejo_username`). |
 | `group.reconcile_step_failed … team … not found` | The org/team in `forge` doesn't exist in Forgejo. Create it; the retry loop applies the grant. |
 | `user.offboarding_step_failed step=tokens` | The token API may need basic auth on some Forgejo versions; check the error, or set `REVOKE_ACCESS_TOKENS=false`. |
