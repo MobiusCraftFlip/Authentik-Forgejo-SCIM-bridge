@@ -1,0 +1,115 @@
+# Single replica: the bridge serialises writes in-process (see README "Scaling").
+replicaCount: 1
+
+image:
+  repository: ghcr.io/OWNER/authentik-forgejo-scim-bridge
+  tag: ""          # defaults to .Chart.AppVersion
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+podAnnotations: {}
+podLabels: {}
+
+# Non-secret configuration (rendered into a ConfigMap)
+config:
+  forgejoUrl: "https://forgejo.example.com"
+  # ID of the authentik OIDC authentication source in Forgejo. Strongly recommended:
+  # users are only adopted/managed when their Forgejo source_id matches.
+  forgejoAuthSourceId: ""
+  scimBasePath: /scim/v2
+  protectedUsernames: "root"
+  adoptExistingUsers: true
+  defaultRepoPermission: write
+  revokeSshKeys: true
+  revokeAccessTokens: true
+  retryIntervalSeconds: 300
+  maxStepAttempts: 10
+  fallbackEmailDomain: users.noreply.invalid
+  forgejoVerifyTls: true
+  forgejoTimeout: 15
+  forgejoMaxRetries: 2
+  logLevel: INFO
+  autoCreateSchema: true
+  extraEnv: {}
+
+# Secret values. Leave empty and set existingSecret to use an externally managed Secret
+# (e.g. External Secrets / SOPS) containing the keys below.
+secret:
+  scimBearerToken: ""
+  forgejoToken: ""
+  databaseUrl: ""   # postgresql+asyncpg://user:pass@host:5432/db
+existingSecret: ""
+existingSecretKeys:
+  scimBearerToken: SCIM_BEARER_TOKEN
+  forgejoToken: FORGEJO_TOKEN
+  databaseUrl: DATABASE_URL
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: traefik
+  annotations: {}
+  hosts:
+    - host: scim-bridge.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: scim-bridge-tls
+  #    hosts: [scim-bridge.example.com]
+
+# Traefik CRD routing (k3s default ingress controller) as an alternative to Ingress.
+traefik:
+  ingressRoute:
+    enabled: false
+    entryPoints: [websecure]
+    host: scim-bridge.example.com
+    middlewares: []
+    tls:
+      secretName: ""
+      certResolver: ""
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+livenessProbe:
+  httpGet:
+    path: /healthz
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 20
+readinessProbe:
+  httpGet:
+    path: /readyz
+    port: http
+  initialDelaySeconds: 3
+  periodSeconds: 10
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

@@ -1,0 +1,10 @@
+The SCIM endpoint is served at:
+  http(s)://<host>{{ .Values.config.scimBasePath }}
+
+Configure it in authentik as a SCIM provider URL with the bearer token from
+{{ if .Values.existingSecret }}secret "{{ .Values.existingSecret }}"{{ else }}secret "{{ include "afs.fullname" . }}"{{ end }} (key {{ .Values.existingSecretKeys.scimBearerToken }}).
+{{- if not .Values.config.forgejoAuthSourceId }}
+
+WARNING: config.forgejoAuthSourceId is not set. The bridge cannot verify that existing
+Forgejo users belong to authentik; set it to the ID of the authentik OIDC auth source.
+{{- end }}

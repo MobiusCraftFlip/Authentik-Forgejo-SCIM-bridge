@@ -1,0 +1,8 @@
+apiVersion: v2
+name: authentik-forgejo-scim
+description: SCIM 2.0 bridge provisioning Forgejo users, teams and collaborators from authentik
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+license: GPL-3.0-or-later
+keywords: [scim, authentik, forgejo, provisioning]

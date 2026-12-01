@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "afs.fullname" . }}
+  labels:
+    {{- include "afs.labels" . | nindent 4 }}
+data:
+  FORGEJO_URL: {{ required "config.forgejoUrl is required" .Values.config.forgejoUrl | quote }}
+  {{- with .Values.config.forgejoAuthSourceId }}
+  FORGEJO_AUTH_SOURCE_ID: {{ . | quote }}
+  {{- end }}
+  SCIM_BASE_PATH: {{ .Values.config.scimBasePath | quote }}
+  PROTECTED_USERNAMES: {{ .Values.config.protectedUsernames | quote }}
+  ADOPT_EXISTING_USERS: {{ .Values.config.adoptExistingUsers | quote }}
+  DEFAULT_REPO_PERMISSION: {{ .Values.config.defaultRepoPermission | quote }}
+  REVOKE_SSH_KEYS: {{ .Values.config.revokeSshKeys | quote }}
+  REVOKE_ACCESS_TOKENS: {{ .Values.config.revokeAccessTokens | quote }}
+  RETRY_INTERVAL_SECONDS: {{ .Values.config.retryIntervalSeconds | quote }}
+  MAX_STEP_ATTEMPTS: {{ .Values.config.maxStepAttempts | quote }}
+  FALLBACK_EMAIL_DOMAIN: {{ .Values.config.fallbackEmailDomain | quote }}
+  FORGEJO_VERIFY_TLS: {{ .Values.config.forgejoVerifyTls | quote }}
+  FORGEJO_TIMEOUT: {{ .Values.config.forgejoTimeout | quote }}
+  FORGEJO_MAX_RETRIES: {{ .Values.config.forgejoMaxRetries | quote }}
+  LOG_LEVEL: {{ .Values.config.logLevel | quote }}
+  AUTO_CREATE_SCHEMA: {{ .Values.config.autoCreateSchema | quote }}
+  {{- range $k, $v := .Values.config.extraEnv }}
+  {{ $k }}: {{ $v | quote }}
+  {{- end }}

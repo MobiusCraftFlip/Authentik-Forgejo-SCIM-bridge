@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Example authentik groups carrying `forge` targets. Not instantiated automatically:
+# copy, adapt the org/team/repo names, and apply it (or set the attributes in the UI).
+version: 1
+metadata:
+  name: Forgejo SCIM bridge - example groups
+  labels:
+    blueprints.goauthentik.io/description: Example groups with forge team/repo targets
+    blueprints.goauthentik.io/instantiate: "false"
+entries:
+  # Team membership: users in this group become members of acme/developers.
+  - model: authentik_core.group
+    identifiers:
+      name: forgejo-acme-developers
+    attrs:
+      attributes:
+        forge:
+          team: acme/developers
+
+  # Mixed targets: a team plus direct repository collaborator access.
+  - model: authentik_core.group
+    identifiers:
+      name: forgejo-platform
+    attrs:
+      attributes:
+        forge:
+          - team: acme/ops
+          - repo: acme/infrastructure
+            permission: admin
+          - repo: acme/docs        # permission defaults to "write"
+
+  # Read-only auditors.
+  - model: authentik_core.group
+    identifiers:
+      name: forgejo-auditors
+    attrs:
+      attributes:
+        forge:
+          - repo: acme/api
+            permission: read
+          - repo: acme/web
+            permission: read
