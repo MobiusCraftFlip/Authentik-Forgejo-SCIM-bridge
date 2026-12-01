@@ -1,6 +1,5 @@
 # TODO — Authentik → Forgejo SCIM Bridge
 
-Derived from [`docs/plans/authentik_to_forgejo_scim_bridge_plan.md`](docs/plans/authentik_to_forgejo_scim_bridge_plan.md).
 Mark items `[x]` when done and add a matching `CHANGELOG.md` entry.
 
 ## 1. SCIM 2.0 service & group `forge` sync

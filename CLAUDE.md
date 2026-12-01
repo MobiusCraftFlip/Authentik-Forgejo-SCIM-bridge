@@ -9,7 +9,6 @@ Python 3.12, FastAPI, async SQLAlchemy + asyncpg (PostgreSQL), `scim2-models` (S
 and `pyforgejo` (Forgejo API). Packaged as an Alpine
 image, deployed to k3s via the Helm chart in `charts/authentik-forgejo-scim/`.
 
-- Plan: `docs/plans/authentik_to_forgejo_scim_bridge_plan.md`
 - Work list: `TODO.md` — tick items off as you finish them
 
 ## Layout
