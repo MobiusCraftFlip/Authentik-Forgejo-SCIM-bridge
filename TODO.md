@@ -29,7 +29,7 @@ Mark items `[x]` when done and add a matching `CHANGELOG.md` entry.
       create users bound to the authentik source, adopt only users on it, re-check before offboarding/re-activation
 - [x] Document required Forgejo `[oauth2_client]` settings in README
 - [x] Set Forgejo `login_name` = OIDC `sub` (SCIM `externalId`) so logins need no account linking
-- [ ] Validate OIDC account linking (`USERNAME`/`ACCOUNT_LINKING`) against a real Forgejo instance
+- [x] Validate OIDC login against a real Forgejo instance (e2e: Forgejo 17, `ACCOUNT_LINKING=login`, no link page)
 - [ ] Consider making `FORGEJO_AUTH_SOURCE_ID` required once validated
 
 ## 3. Offboarding & re-activation
@@ -47,8 +47,8 @@ Mark items `[x]` when done and add a matching `CHANGELOG.md` entry.
 - [x] Use `pyforgejo` for the Forgejo API (wrapped for 404 tolerance, pagination, `sudo`, stdout silencing)
 - [x] authentik blueprint: OIDC provider + application, SCIM provider, `forge` group mapping
 - [x] Example group blueprint with `forge` attributes
-- [ ] Confirm authentik's SCIM client forwards the extension key from the group mapping (schema `extra=allow`) on the deployed version
-- [ ] Apply blueprints against a real authentik instance (2024.10+)
+- [x] Confirm authentik's SCIM client forwards the `forge` extension (e2e: authentik 2026.11; sent as a JSON string)
+- [x] Apply blueprints against a real authentik instance (e2e: authentik 2026.11)
 
 ## 4. Audit & change logging
 - [x] JSON logs to stdout
@@ -74,7 +74,7 @@ Mark items `[x]` when done and add a matching `CHANGELOG.md` entry.
 - [x] Unit tests: username normalization, `forge` parsing, SCIM patch/filter helpers
 - [x] API tests (fake Forgejo): SCIM endpoints, reconciliation, offboarding/re-activation, protected & unmanaged isolation
 - [x] Tests run against PostgreSQL (CI matrix + local container)
-- [ ] Integration test job against a real Forgejo container
+- [x] End-to-end suite against real authentik + Forgejo containers (`e2e/`, CI job `e2e`)
 
 ## 7. Containerization, Helm & CI
 - [x] Multi-stage `python:3.12-alpine` Dockerfile, non-root, uvicorn, healthcheck

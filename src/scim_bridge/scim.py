@@ -11,6 +11,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
+import email_validator
 from pydantic import ValidationError
 from scim2_models import (
     URN,
@@ -38,6 +39,12 @@ from scim2_models import (
 
 from .forge_targets import FORGE_EXT_URN, ForgeTargetError, parse_forge_targets
 from .models import GroupMapping, UserMapping
+
+# scim2-models validates emails with pydantic's EmailStr (email-validator), which rejects
+# special-use domains such as `.local`, `.test`, `.invalid`, `.localhost` or `.arpa`.
+# Identity providers routinely hold internal addresses like that, and Forgejo accepts them, so
+# allow them; syntax is still validated. Emptying this list is email-validator's documented knob.
+email_validator.SPECIAL_USE_DOMAIN_NAMES[:] = []
 
 SCIM_MEDIA_TYPE = "application/scim+json"
 PATCH_SCHEMA = "urn:ietf:params:scim:api:messages:2.0:PatchOp"

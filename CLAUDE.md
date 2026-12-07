@@ -29,6 +29,7 @@ src/scim_bridge/
   models.py, db.py SQLAlchemy models / engine
   audit.py         JSON logging + audit events
 tests/             pytest; tests/fake_forgejo.py is an in-memory Forgejo
+e2e/               end-to-end: real authentik + bridge image + Forgejo (compose.yml, run.sh, tests/)
 blueprints/        authentik blueprints (OIDC + SCIM provider, forge mapping, example groups)
 charts/            Helm chart
 ```
@@ -65,6 +66,8 @@ charts/            Helm chart
 - **Tests:** Add/adjust tests with every behaviour change — unit tests plus API tests covering SCIM
   endpoints, `forge` parsing/reconciliation, offboarding/re-activation and protected/unmanaged
   isolation. Run the full suite and lint locally **before pushing**; CI runs them again.
+  Changes to the SCIM contract, blueprints, OIDC/login behaviour or Forgejo calls also need
+  `e2e/run.sh` to pass, with an e2e scenario added when the behaviour is user-visible.
 
 ## Commands
 
@@ -77,6 +80,7 @@ pytest                                     # tests (SQLite)
 TEST_DATABASE_URL=postgresql+asyncpg://scim:scim@localhost:5432/scim pytest   # against Postgres
 helm lint charts/authentik-forgejo-scim
 docker build -t scim-bridge:dev .
+e2e/run.sh                                 # end-to-end (Docker): authentik → bridge → Forgejo
 ```
 
 Run locally: `uvicorn scim_bridge.main:create_app --factory --reload` (needs env vars, see README).

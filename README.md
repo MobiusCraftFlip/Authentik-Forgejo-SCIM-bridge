@@ -160,6 +160,18 @@ SCIM provider attached as a backchannel provider.
 [`blueprints/forgejo-example-groups.yaml`](blueprints/forgejo-example-groups.yaml) shows groups
 with `forge` attributes.
 
+Notes if you build the authentik objects yourself instead of using the blueprint:
+
+- **Grant types (authentik 2026.x+):** the OIDC provider must allow the `authorization_code`
+  grant type (plus `refresh_token`). A provider with no grant types rejects every Forgejo login
+  with `invalid_request`.
+- **Send `forge` as a JSON string** in the group property mapping, as the blueprint does.
+  Before writing a group, authentik checks for changes by merging the new payload into the last
+  one it sent, and that merge keeps old list entries. A list would hide removed targets, so the
+  bridge would never revoke them. A string is replaced as a whole. Because the bridge answers with
+  `forge` as a list, authentik re-sends each group on its periodic sync. That costs one extra
+  request per group and changes nothing in Forgejo.
+
 ## The `forge` attribute
 
 Set on an authentik group's **Attributes** (YAML). An object or a list of objects:
@@ -259,15 +271,50 @@ helm lint charts/authentik-forgejo-scim --set secret.scimBearerToken=x,secret.fo
 ```
 
 The API tests run the real `pyforgejo` client against `tests/fake_forgejo.py`, an in-memory
-Forgejo served through an httpx mock transport. CI (`.github/workflows/ci.yml`) runs lint, tests
-on SQLite and PostgreSQL, and `helm lint`, then publishes the image to
-`ghcr.io/<owner>/authentik-forgejo-scim-bridge` on `main` and `v*` tags.
+Forgejo served through an httpx mock transport.
+
+### End-to-end tests
+
+`e2e/` runs everything for real in Docker Compose. authentik applies the blueprints from
+`blueprints/`, its SCIM provider pushes to the bridge (built from the `Dockerfile`), and the
+bridge drives a real Forgejo:
+
+```bash
+e2e/run.sh                          # up, test, tear down (about 3–5 minutes)
+KEEP=1 e2e/run.sh                   # leave the stack running afterwards
+PYTEST_ARGS='-k login' e2e/run.sh   # run a subset
+docker compose -p scim-e2e -f e2e/compose.yml --profile test run --rm runner   # re-run tests on a kept stack
+docker compose -p scim-e2e -f e2e/compose.yml --profile test down -v           # remove a kept stack
+```
+
+Every change in the tests is made in authentik through its API, and every check is made in
+Forgejo. The suite covers:
+
+- blueprint objects
+- provisioning onto the authentik auth source with `login_name` = OIDC `sub`
+- a scripted OIDC login that must land on the provisioned account, not the link-account page
+  (Forgejo runs with `ACCOUNT_LINKING=login`, so a mismatch is caught)
+- group `forge` → team and repo access
+- deactivation: lockout, access removal, SSH key revocation, every step recorded
+- re-activation
+- clearing `forge`
+- refusal to adopt a local Forgejo account with the same name
+
+Image versions can be overridden with `AUTHENTIK_IMAGE` and `FORGEJO_IMAGE`.
+
+### CI
+
+CI (`.github/workflows/ci.yml`) runs lint, the tests on SQLite and PostgreSQL, `helm lint`, and
+the end-to-end suite. It then publishes the image to `ghcr.io/<owner>/authentik-forgejo-scim-bridge`
+on `main` and `v*` tags.
 
 ## Troubleshooting
 
 | Symptom | Cause / fix |
 | --- | --- |
 | authentik sync shows `409 … authentication source mismatch` | A Forgejo account with that name exists on another source (often a local account). Rename it, move it to the authentik source, or add it to `PROTECTED_USERNAMES` and keep it out of SCIM. |
+| Forgejo login bounces back with `invalid_request` / authentik logs `Invalid grant_type for provider` | The OIDC provider has no allowed grant types (authentik 2026.x+). Re-apply the blueprint, or enable *Authorization code* and *Refresh token* on the provider. |
+| Removing a `forge` target in authentik doesn't revoke access | The group mapping sends `forge` as a list, so authentik's change detection misses removals. Use the blueprint's mapping, which sends a JSON string. |
 | OIDC login asks to link an account | The user's Forgejo `login_name` doesn't equal the OIDC `sub` claim. Check that `FORGEJO_AUTH_SOURCE_ID` is set and `FORGEJO_LOGIN_NAME_ATTRIBUTE` matches the provider's subject mode (look for the `user.login_name_updated` event). Existing users are fixed on authentik's next sync, or when you trigger a sync on the SCIM provider. |
 | OIDC login creates a second account | `[oauth2_client] ACCOUNT_LINKING`/`USERNAME` not set as above, or the username was normalized differently (check the `user.created` event's `forgejo_username`). |
 | `group.reconcile_step_failed … team … not found` | The org/team in `forge` doesn't exist in Forgejo. Create it; the retry loop applies the grant. |

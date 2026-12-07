@@ -17,7 +17,11 @@ updates:
         patterns: [pytest*, ruff, aiosqlite]
         update-types: [minor, patch]
 
-  # Base image in the Dockerfile (python:3.12-alpine)
+  # Base image in the Dockerfile (python:X.Y-alpine@sha256:...).
+  #  - new Python minor/major versions → PR bumping the tag (e.g. 3.12-alpine → 3.13-alpine)
+  #  - Alpine releases, security rebuilds and Python patches (same tag, new image) → PR
+  #    bumping the pinned digest
+  # The e2e CI job runs the real image, so each PR is tested before it can be merged.
   - package-ecosystem: docker
     directory: /
     schedule:
@@ -25,10 +29,6 @@ updates:
       day: monday
     commit-message:
       prefix: "deps"
-    ignore:
-      # Stay on Python 3.12 until the project deliberately moves (pyproject requires-python).
-      - dependency-name: python
-        update-types: [version-update:semver-minor, version-update:semver-major]
 
   # Actions used in .github/workflows
   - package-ecosystem: github-actions

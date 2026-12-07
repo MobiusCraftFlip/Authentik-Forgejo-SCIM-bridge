@@ -10,3 +10,4 @@ blueprints
 docs
 tests
 .env
+e2e

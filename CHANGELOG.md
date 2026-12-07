@@ -27,10 +27,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Test suite with an in-memory fake Forgejo (SQLite and PostgreSQL).
 - `FORGEJO_LOGIN_NAME_ATTRIBUTE` (Helm `config.forgejoLoginNameAttribute`) to choose which SCIM
   attribute becomes the Forgejo `login_name`.
-- Dependabot configuration: weekly update PRs for Python packages, the Docker base image and
-  GitHub Actions.
+- End-to-end test suite (`e2e/`): real authentik with the project blueprints, the bridge image,
+  and real Forgejo in Docker Compose, including a scripted OIDC login. It runs in CI before the
+  image is published.
+- Dependabot configuration: weekly update PRs for Python packages, GitHub Actions and the Docker
+  base image. The image is pinned by digest, so new Python versions and Alpine rebuilds both
+  produce PRs. CI tests on the Python version the image uses.
 
 ### Fixed
+- Blueprint: the OIDC provider now allows the `authorization_code` and `refresh_token` grant
+  types. Without them, authentik 2026.x rejected every Forgejo login. Found by the e2e suite.
+- Blueprint: the group mapping sends `forge` as a JSON string. authentik's change detection
+  merges lists, so removed targets (or a cleared `forge`) were never sent and access was never
+  revoked. Found by the e2e suite.
+- Users with emails on special-use domains (`.local`, `.test`, `.home.arpa`, …) were rejected
+  with a 400 and never provisioned. They are accepted now. Found by the end-to-end suite.
 - OIDC logins no longer stop at Forgejo's "link account" page for SCIM-created users. The Forgejo
   `login_name` is now the OIDC subject (SCIM `externalId`) instead of the username. Existing
   accounts are corrected on their next sync.

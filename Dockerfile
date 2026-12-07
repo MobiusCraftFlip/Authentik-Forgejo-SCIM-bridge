@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # syntax=docker/dockerfile:1
 
-FROM python:3.12-alpine AS builder
+# Pinned by digest so Dependabot proposes Alpine/Python rebuilds; keep both stages identical.
+FROM python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89 AS builder
 # Build toolchain for any dependency without a musllinux wheel (asyncpg, uvloop, httptools, ...).
 RUN apk add --no-cache build-base libffi-dev postgresql-dev
 WORKDIR /src
@@ -11,7 +12,7 @@ RUN python -m venv /opt/venv \
  && /opt/venv/bin/pip install --no-cache-dir --upgrade pip \
  && /opt/venv/bin/pip install --no-cache-dir .
 
-FROM python:3.12-alpine
+FROM python:3.12-alpine@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89
 LABEL org.opencontainers.image.title="authentik-forgejo-scim-bridge" \
       org.opencontainers.image.description="SCIM 2.0 bridge from authentik to Forgejo" \
       org.opencontainers.image.licenses="GPL-3.0-or-later"

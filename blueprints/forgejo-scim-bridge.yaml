@@ -7,7 +7,8 @@
 #   * SCIM property mapping that sends the group `forge` attribute
 #   * SCIM provider pointing at the bridge, attached to the application as a backchannel
 #
-# Tested shape: authentik 2024.10+ (redirect_uris as objects, invalidation_flow).
+# Requires authentik 2024.10+ (redirect_uris as objects, invalidation_flow). Verified end to end
+# against authentik 2026.11 by the e2e suite (e2e/run.sh).
 # Values come from the blueprint context below, overridable with environment variables on
 # the authentik worker (e.g. FORGEJO_SCIM_TOKEN) — never commit real secrets.
 version: 1
@@ -37,6 +38,9 @@ entries:
       authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
       invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
       client_type: confidential
+      # authentik 2026.x+ only allows the grant types listed here (empty = none, so logins fail
+      # with "Invalid grant_type for provider"). Older versions ignore this field.
+      grant_types: [authorization_code, refresh_token]
       client_id: !Context oidc_client_id
       client_secret: !Context oidc_client_secret
       redirect_uris:
@@ -68,6 +72,13 @@ entries:
         #     - team: acme/developers
         #     - repo: acme/api
         #       permission: write
+        #
+        # Sent as a JSON *string*: before writing, authentik compares the new payload with
+        # what it last sent by merging the two, and that merge keeps old list entries. A list
+        # would hide removed targets (and clearing `forge`), so the bridge would never revoke.
+        # A string is replaced as a whole, so every change is detected. The bridge parses it.
+        import json
+
         forge = group.attributes.get("forge")
         ext = "urn:ietf:params:scim:schemas:extension:forge:2.0:Group"
         if forge is None:
@@ -75,7 +86,7 @@ entries:
             forge = []
         return {
             "schemas": [ext],
-            ext: {"forge": forge},
+            ext: {"forge": json.dumps(forge, sort_keys=True, separators=(",", ":"))},
         }
 
   # ---------------------------------------------------------------- SCIM provider -------

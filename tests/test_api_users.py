@@ -282,3 +282,15 @@ async def test_failed_access_removal_keeps_grant_for_retry(client, fake, app):
     fake.fail.clear()
     assert (await run_retry_pass(app))["users"] == 1
     assert "lena" not in fake.team("acme", "ops")["members"]
+
+
+@pytest.mark.parametrize("domain", ["corp.local", "e2e.test", "home.arpa"])
+async def test_special_use_email_domains_accepted(client, fake, domain):
+    """Internal directories often use reserved TLDs; they must not block provisioning."""
+    email = f"henry@{domain}"
+    r = await client.post(
+        f"{BASE}/Users",
+        json=user_payload("henry", emails=[{"value": email, "primary": True}]),
+    )
+    assert r.status_code == 201, r.text
+    assert fake.users["henry"]["email"] == email

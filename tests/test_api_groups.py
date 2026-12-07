@@ -143,6 +143,43 @@ async def test_permission_change_and_patch_forge(client, fake):
     assert "alice" not in fake.repos["acme/api"]
 
 
+async def test_authentik_whole_group_patch_with_json_string_forge(client, fake):
+    """authentik 2026.x updates groups with one path-less replace of the whole resource, and the
+    blueprint mapping sends `forge` as a JSON string (so its change detection sees removals)."""
+    a = await create_user(client, "alice")
+    g = await create_group(
+        client, "devs", [a["id"]], '[{"repo":"acme/api","permission":"read"},{"team":"acme/ops"}]'
+    )
+    assert fake.repos["acme/api"]["alice"] == "read"
+    assert "alice" in fake.team("acme", "ops")["members"]
+
+    def whole(forge_json: str) -> dict:
+        return patch(
+            {
+                "op": "replace",
+                "value": {
+                    "schemas": ["urn:ietf:params:scim:schemas:core:2.0:Group", FORGE_EXT_URN],
+                    "displayName": "devs",
+                    "externalId": "ak-group-1",
+                    FORGE_EXT_URN: {"forge": forge_json},
+                },
+            }
+        )
+
+    # Remove one target: only that access goes.
+    r = await client.patch(f"{BASE}/Groups/{g['id']}", json=whole('[{"team":"acme/ops"}]'))
+    assert r.status_code == 200, r.text
+    assert "alice" not in fake.repos["acme/api"]
+    assert "alice" in fake.team("acme", "ops")["members"]
+    assert r.json()[FORGE_EXT_URN]["forge"] == [{"team": "acme/ops"}]
+
+    # Clear: everything the group granted goes, membership stays.
+    r = await client.patch(f"{BASE}/Groups/{g['id']}", json=whole("[]"))
+    assert r.status_code == 200, r.text
+    assert "alice" not in fake.team("acme", "ops")["members"]
+    assert [m["value"] for m in r.json()["members"]] == [a["id"]]
+
+
 async def test_display_name_patch_keeps_forge(client, fake):
     a = await create_user(client, "alice")
     g = await create_group(client, "devs", [a["id"]], [{"team": "acme/ops"}])

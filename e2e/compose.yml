@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# End-to-end stack: real authentik (applying ../blueprints) → bridge (built from ../Dockerfile)
+# → real Forgejo. Driven by ./run.sh; the `runner` service executes ./tests inside the network
+# so every hostname (authentik, forgejo, bridge) resolves the same way for all parties,
+# which the OIDC redirect dance needs. Throwaway credentials only.
+
+x-authentik: &authentik
+  image: ${AUTHENTIK_IMAGE:-ghcr.io/goauthentik/server:2026.11.0}
+  restart: unless-stopped
+  shm_size: 512mb
+  depends_on:
+    postgres:
+      condition: service_healthy
+  volumes:
+    - ../blueprints:/blueprints/custom:ro
+  environment:
+    AUTHENTIK_WEB__BASE_URL: http://authentik:9000
+    AUTHENTIK_SECRET_KEY: e2e-secret-key-not-for-production-0123456789abcdef
+    AUTHENTIK_POSTGRESQL__HOST: postgres
+    AUTHENTIK_POSTGRESQL__NAME: authentik
+    AUTHENTIK_POSTGRESQL__USER: e2e
+    AUTHENTIK_POSTGRESQL__PASSWORD: e2e
+    AUTHENTIK_BOOTSTRAP_PASSWORD: E2e-akadmin-pass-1
+    AUTHENTIK_BOOTSTRAP_TOKEN: e2e-authentik-api-token-0123456789
+    AUTHENTIK_BOOTSTRAP_EMAIL: akadmin@e2e.test
+    AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+    AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
+    AUTHENTIK_DISABLE_STARTUP_ANALYTICS: "true"
+    AUTHENTIK_AVATARS: none
+    # Blueprint context (blueprints/forgejo-scim-bridge.yaml)
+    FORGEJO_URL: http://forgejo:3000
+    FORGEJO_SCIM_BRIDGE_URL: http://bridge:8080/scim/v2
+    FORGEJO_SCIM_TOKEN: e2e-scim-bearer-token-0123456789
+    FORGEJO_OIDC_CLIENT_ID: forgejo-e2e
+    FORGEJO_OIDC_CLIENT_SECRET: e2e-oidc-client-secret
+    FORGEJO_AUTH_SOURCE_NAME: authentik
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: e2e
+      POSTGRES_PASSWORD: e2e
+      POSTGRES_DB: authentik
+    volumes:
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U e2e -d authentik"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  authentik:
+    <<: *authentik
+    command: server
+
+  authentik-worker:
+    <<: *authentik
+    command: worker
+
+  forgejo:
+    image: ${FORGEJO_IMAGE:-codeberg.org/forgejo/forgejo:17}
+    environment:
+      USER_UID: "1000"
+      USER_GID: "1000"
+      FORGEJO__security__INSTALL_LOCK: "true"
+      FORGEJO__server__DOMAIN: forgejo
+      FORGEJO__server__ROOT_URL: http://forgejo:3000/
+      FORGEJO__server__DISABLE_SSH: "true"
+      FORGEJO__database__DB_TYPE: sqlite3
+      FORGEJO__log__LEVEL: Warn
+      FORGEJO__oauth2_client__ENABLE_AUTO_REGISTRATION: "true"
+      FORGEJO__oauth2_client__USERNAME: nickname
+      # Deliberately NOT `auto`: a login that does not match the SCIM-created account by
+      # login_name must surface as the link-account page, so the test catches it.
+      FORGEJO__oauth2_client__ACCOUNT_LINKING: login
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/healthz >/dev/null"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  bridge:
+    build:
+      context: ..
+    env_file:
+      # Written by run.sh once Forgejo is bootstrapped (admin token, auth source id).
+      - path: ./.runtime.env
+        required: false
+    environment:
+      SCIM_BEARER_TOKEN: e2e-scim-bearer-token-0123456789
+      DATABASE_URL: postgresql+asyncpg://e2e:e2e@postgres:5432/bridge
+      FORGEJO_URL: http://forgejo:3000
+      PROTECTED_USERNAMES: e2eadmin
+      RETRY_INTERVAL_SECONDS: "5"
+      LOG_LEVEL: INFO
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  runner:
+    image: python:3.12-alpine
+    profiles: [test]
+    working_dir: /e2e
+    volumes:
+      - ./tests:/e2e:ro
+    env_file:
+      - path: ./.runtime.env
+        required: false
+    environment:
+      AUTHENTIK_URL: http://authentik:9000
+      AUTHENTIK_TOKEN: e2e-authentik-api-token-0123456789
+      FORGEJO_URL: http://forgejo:3000
+      BRIDGE_URL: http://bridge:8080/scim/v2
+      SCIM_TOKEN: e2e-scim-bearer-token-0123456789
+      BRIDGE_DATABASE_URL: postgresql://e2e:e2e@postgres:5432/bridge
+      PYTHONDONTWRITEBYTECODE: "1"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      PIP_ROOT_USER_ACTION: ignore
+    command:
+      - sh
+      - -c
+      - pip install -q 'pytest>=8,<9' 'httpx>=0.27,<1' 'psycopg[binary]>=3.2,<4'
+        && pytest -p no:cacheprovider -v ${PYTEST_ARGS:-}

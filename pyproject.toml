@@ -19,6 +19,7 @@ dependencies = [
   "sqlalchemy[asyncio]>=2.0.30",
   "asyncpg>=0.29",
   "pydantic>=2.7",
+  "email-validator>=2.1",  # used by scim2-models (EmailStr); special-use domains relaxed in scim.py
   "pydantic-settings>=2.3",
 ]
 
@@ -48,3 +49,4 @@ ignore = ["S101", "B008"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S105", "S106"]
+"e2e/**" = ["S105", "S106"]

@@ -11,3 +11,5 @@ build/
 htmlcov/
 .env
 *.db
+# e2e runtime secrets written by e2e/run.sh
+e2e/.runtime.env
