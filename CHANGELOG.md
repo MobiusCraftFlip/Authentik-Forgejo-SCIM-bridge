@@ -27,6 +27,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Test suite with an in-memory fake Forgejo (SQLite and PostgreSQL).
 - `FORGEJO_LOGIN_NAME_ATTRIBUTE` (Helm `config.forgejoLoginNameAttribute`) to choose which SCIM
   attribute becomes the Forgejo `login_name`.
+- Dependabot configuration: weekly update PRs for Python packages, the Docker base image and
+  GitHub Actions.
 
 ### Fixed
 - OIDC logins no longer stop at Forgejo's "link account" page for SCIM-created users. The Forgejo

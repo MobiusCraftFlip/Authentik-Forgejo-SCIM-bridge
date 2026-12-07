@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Automated dependency update PRs. CI (lint, tests, helm, image build) runs on each one.
+version: 2
+updates:
+  # Python dependencies in pyproject.toml
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "deps"
+    groups:
+      # Batch routine minor/patch bumps of dev tooling into one PR.
+      dev-tools:
+        patterns: [pytest*, ruff, aiosqlite]
+        update-types: [minor, patch]
+
+  # Base image in the Dockerfile (python:3.12-alpine)
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "deps"
+    ignore:
+      # Stay on Python 3.12 until the project deliberately moves (pyproject requires-python).
+      - dependency-name: python
+        update-types: [version-update:semver-minor, version-update:semver-major]
+
+  # Actions used in .github/workflows
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: "ci"
+    groups:
+      actions:
+        patterns: ["*"]
